@@ -5,5 +5,6 @@ npm-debug.log
 logs
 test-*.js
 check-user.js
-scripts
+scripts/*
+!scripts/workerHealthcheck.js
 *.py

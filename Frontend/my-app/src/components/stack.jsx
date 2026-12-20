@@ -1,6 +1,14 @@
 import { motion, useMotionValue, useTransform } from "framer-motion";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react';
+
+const MotionDiv = motion.div;
+const emptyCards = [];
+
+function subscribeToResize(onResize) {
+  window.addEventListener('resize', onResize);
+  return () => window.removeEventListener('resize', onResize);
+}
 
 function CardRotate({ children, onSendToBack, sensitivity, disableDrag = false }) {
   const x = useMotionValue(0);
@@ -19,14 +27,14 @@ function CardRotate({ children, onSendToBack, sensitivity, disableDrag = false }
 
   if (disableDrag) {
     return (
-      <motion.div className="absolute inset-0 cursor-pointer" style={{ x: 0, y: 0 }}>
+      <MotionDiv className="absolute inset-0 cursor-pointer" style={{ x: 0, y: 0 }}>
         {children}
-      </motion.div>
+      </MotionDiv>
     );
   }
 
   return (
-    <motion.div
+    <MotionDiv
       className="absolute inset-0 cursor-grab"
       style={{ x, y, rotateX, rotateY }}
       drag
@@ -36,14 +44,14 @@ function CardRotate({ children, onSendToBack, sensitivity, disableDrag = false }
       onDragEnd={handleDragEnd}
     >
       {children}
-    </motion.div>
+    </MotionDiv>
   );
 }
 
 export default function Stack({
   randomRotation = false,
   sensitivity = 200,
-  cards = [],
+  cards = emptyCards,
   animationConfig = { stiffness: 260, damping: 20 },
   sendToBackOnClick = false,
   autoplay = false,
@@ -52,23 +60,17 @@ export default function Stack({
   mobileClickOnly = false,
   mobileBreakpoint = 768
 }) {
-  const [isMobile, setIsMobile] = useState(false);
+  const isMobile = useSyncExternalStore(
+    subscribeToResize,
+    () => window.innerWidth < mobileBreakpoint,
+    () => false
+  );
   const [isPaused, setIsPaused] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < mobileBreakpoint);
-    };
-
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, [mobileBreakpoint]);
 
   const shouldDisableDrag = mobileClickOnly && isMobile;
   const shouldEnableClick = sendToBackOnClick || shouldDisableDrag;
 
-  const [stack, setStack] = useState(() => {
+  const initialStack = useMemo(() => {
     if (cards.length) {
       return cards.map((content, index) => ({ id: index + 1, content }));
     } else {
@@ -115,23 +117,22 @@ export default function Stack({
         }
       ];
     }
-  });
-
-  useEffect(() => {
-    if (cards.length) {
-      setStack(cards.map((content, index) => ({ id: index + 1, content })));
-    }
   }, [cards]);
 
-  const sendToBack = id => {
-    setStack(prev => {
-      const newStack = [...prev];
+  const [reordered, setReordered] = useState(null);
+  const stack = reordered?.source === initialStack ? reordered.items : initialStack;
+  const [rotationSeed] = useState(() => Math.random());
+
+  const sendToBack = useCallback(id => {
+    setReordered(prev => {
+      const newStack = [...(prev?.source === initialStack ? prev.items : initialStack)];
       const index = newStack.findIndex(card => card.id === id);
+      if (index === -1) return prev;
       const [card] = newStack.splice(index, 1);
       newStack.unshift(card);
-      return newStack;
+      return { source: initialStack, items: newStack };
     });
-  };
+  }, [initialStack]);
 
   useEffect(() => {
     if (autoplay && stack.length > 1 && !isPaused) {
@@ -142,7 +143,7 @@ export default function Stack({
 
       return () => clearInterval(interval);
     }
-  }, [autoplay, autoplayDelay, stack, isPaused]);
+  }, [autoplay, autoplayDelay, stack, isPaused, sendToBack]);
 
   return (
     <div
@@ -154,7 +155,8 @@ export default function Stack({
       onMouseLeave={() => pauseOnHover && setIsPaused(false)}
     >
       {stack.map((card, index) => {
-        const randomRotate = randomRotation ? Math.random() * 10 - 5 : 0;
+        // Keep each card's tilt stable while dragging or reordering the stack.
+        const randomRotate = randomRotation ? ((rotationSeed * card.id) % 1) * 10 - 5 : 0;
         return (
           <CardRotate
             key={card.id}
@@ -162,7 +164,7 @@ export default function Stack({
             sensitivity={sensitivity}
             disableDrag={shouldDisableDrag}
           >
-            <motion.div
+            <MotionDiv
               className="rounded-2xl overflow-hidden w-full h-full"
               onClick={() => shouldEnableClick && sendToBack(card.id)}
               animate={{
@@ -178,7 +180,7 @@ export default function Stack({
               }}
             >
               {card.content}
-            </motion.div>
+            </MotionDiv>
           </CardRotate>
         );
       })}

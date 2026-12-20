@@ -1,30 +1,26 @@
-import { Worker } from "bullmq";
+import { Worker, UnrecoverableError } from "bullmq";
 import { connection } from "../Config/redis.js";
-import { sendEmail } from "../utils/sendEmail.js";
+import User from "../Models/User.js";
+import { OTP_JOB, processEmail } from "../Services/otpEmailService.js";
+import { missingEmailConfig, sendEmail } from "../utils/sendEmail.js";
+import { gmailAccessToken } from "../utils/gmailApi.js";
 
 const processEmailJob = async (job) => {
-  const startTime = Date.now();
-  const { to, subject } = job.data;
-
-  console.log(
-    `[Worker] Processing job id=${job.id} name=${job.name} to=${to} subject="${subject}" attempt=${job.attemptsMade + 1}`
-  );
-
-  const { to: emailTo, subject: emailSubject, html } = job.data;
-
-  if (!emailTo || !emailSubject || !html) {
-    // Permanent failure — do not retry malformed jobs.
-    const err = new Error(`[Worker] Malformed job data: missing to/subject/html`);
-    err.name = "UnrecoverableError";
-    throw err;
+  try {
+    // Finish any slow OAuth refresh before checking the current OTP in MongoDB.
+    if (job.name === OTP_JOB && process.env.EMAIL_PROVIDER === "gmail" && !missingEmailConfig()) {
+      await gmailAccessToken();
+    }
+    await processEmail(job, {
+      findUser: id => User.findById(id).select("email otp otpExpires isVerified +otpIssuance").lean(),
+      send: sendEmail,
+    });
+  } catch (error) {
+    // BullMQ persists failed reasons. Never forward raw provider or database errors.
+    if (error.name === "UnrecoverableError") throw new UnrecoverableError("Malformed email job");
+    if (/^Email provider HTTP \d{3}$/.test(error.message)) throw new Error(error.message);
+    throw new Error("Email processing failed");
   }
-
-  await sendEmail({ to: emailTo, subject: emailSubject, html });
-
-  const duration = Date.now() - startTime;
-  console.log(
-    `[Worker] Job id=${job.id} name=${job.name} completed in ${duration}ms`
-  );
 };
 
 export const createEmailWorker = () => {
@@ -32,20 +28,11 @@ export const createEmailWorker = () => {
     connection,
     concurrency: 5,
   });
-
-  worker.on("completed", (job) => {
-    console.log(`[Worker] Job id=${job.id} name=${job.name} succeeded`);
+  worker.on("completed", () => console.info("[Worker] Email job processed"));
+  worker.on("failed", (job, error) => {
+    const status = /^Email provider HTTP (\d{3})$/.exec(error.message)?.[1];
+    console.error("[Worker] Email job failed", { attempt: job?.attemptsMade, status });
   });
-
-  worker.on("failed", (job, err) => {
-    console.error(
-      `[Worker] Job id=${job?.id} name=${job?.name} failed (attempt ${job?.attemptsMade}/${job?.opts?.attempts}): ${err.message}`
-    );
-  });
-
-  worker.on("error", (err) => {
-    console.error(`[Worker] Worker-level error: ${err.message}`);
-  });
-
+  worker.on("error", () => console.error("[Worker] Email worker error"));
   return worker;
 };

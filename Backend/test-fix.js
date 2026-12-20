@@ -32,7 +32,7 @@ async function run() {
     console.log("Login T1 final:", r.status === 200 ? "PASS" : "FAIL");
 
     
-    console.log("\n--- Test 2: Register unverified email with new password -> verify OTP -> login with NEW password");
+    console.log("\n--- Test 2: Duplicate registration preserves the original credentials");
     r = await api.post("/auth/register", { name: "Test 2", email: email2, password: "OldPassword1!" });
     console.log("Register T2 (Old):", r.status);
     
@@ -40,11 +40,13 @@ async function run() {
     console.log("Register T2 (New):", r.status);
     
     const u2_prelogin = await db.collection("users").findOne({ email: email2 });
-    console.log("OTP was generated in register?:", !!u2_prelogin.otp, "- PASS");
-    console.log("Name updated in register?:", u2_prelogin.name === "Test 2 Updated", "- PASS");
+    console.log("No OTP on duplicate registration:", !u2_prelogin.otp ? "PASS" : "FAIL");
+    console.log("Name unchanged:", u2_prelogin.name === "Test 2" ? "PASS" : "FAIL");
     
     r = await api.post("/auth/login", { email: email2, password: "NewPassword1!" });
-    console.log("Login T2 (should be 403):", r.status);
+    console.log("Wrong password rejected:", r.status === 401 ? "PASS" : "FAIL");
+    r = await api.post("/auth/login", { email: email2, password: "OldPassword1!" });
+    console.log("Original password requires OTP:", r.status === 403 && r.data.requiresOtp ? "PASS" : "FAIL");
     let userId2 = r.data.userId;
     
     let u2 = await db.collection("users").findOne({ email: email2 });
@@ -54,10 +56,10 @@ async function run() {
     console.log("Verify T2:", r.status);
     
     r = await api.post("/auth/login", { email: email2, password: "NewPassword1!" });
-    console.log("Login T2 final with NEW password:", r.status === 200 ? "PASS" : "FAIL");
+    console.log("Login T2 final with NEW password:", r.status === 401 ? "PASS" : "FAIL");
     
     r = await api.post("/auth/login", { email: email2, password: "OldPassword1!" });
-    console.log("Login T2 with OLD password:", r.status === 401 ? "PASS" : "FAIL");
+    console.log("Login T2 with OLD password:", r.status === 200 ? "PASS" : "FAIL");
     
 
     console.log("\n--- Test 3: Register verified account again -> old works, new fails");

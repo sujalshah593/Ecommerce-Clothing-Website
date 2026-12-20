@@ -13,7 +13,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { toast } from "react-toastify";
 
-const ProductReviews = ({ productId, productName }) => {
+const ProductReviews = ({ productId }) => {
   const { user } = useAuth();
   const storageKey = `shreeji_reviews_${productId || "default"}`;
 
@@ -111,7 +111,7 @@ const ProductReviews = ({ productId, productName }) => {
   };
 
   // Submit a reply
-  const handleAddReply = (reviewId, targetUserName) => {
+  const handleAddReply = (reviewId) => {
     if (!replyText.trim()) return;
 
     const newReply = {
@@ -442,12 +442,12 @@ const ProductReviews = ({ productId, productName }) => {
                       className="flex-1 bg-transparent outline-none text-xs text-[#382A3A] placeholder-[#382A3A]/40 py-1"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
-                          handleAddReply(r.id, r.userName);
+                          handleAddReply(r.id);
                         }
                       }}
                     />
                     <button
-                      onClick={() => handleAddReply(r.id, r.userName)}
+                      onClick={() => handleAddReply(r.id)}
                       className="bg-[#A8C7F0] hover:bg-[#8FB8EC] text-[#382A3A] text-xs font-bold px-4 py-1.5 rounded-xl transition cursor-pointer"
                     >
                       Reply

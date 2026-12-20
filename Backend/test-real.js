@@ -44,7 +44,6 @@ dotenv.config();
   const User = (await import('./Models/User.js')).default;
   const user = await User.findById(userId);
   const otp = user.otp;
-  console.log(`OTP from DB: ${otp}`);
 
   try {
     await axios.post(`${baseURL}/verify-otp`, { userId, otp });

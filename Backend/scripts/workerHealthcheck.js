@@ -11,12 +11,13 @@ let redis;
 try {
   await mongoose.connect(process.env.MONGO_URL, { serverSelectionTimeoutMS: 5000 });
   redis = new Redis(redisUrl, { maxRetriesPerRequest: 0, connectTimeout: 5000, enableReadyCheck: false });
+  redis.on("error", () => console.error("worker Redis connection failed"));
   await verifyWorkerHealth({ mongoAdmin: mongoose.connection.db.admin(), redis });
   console.log("worker dependencies and reservation recovery heartbeat are healthy");
-} catch (error) {
-  console.error(`worker health check failed: ${error.message}`);
+} catch {
+  console.error("worker health check failed");
   process.exitCode = 1;
 } finally {
-  if (redis) await redis.quit();
+  redis?.disconnect();
   await mongoose.disconnect();
 }

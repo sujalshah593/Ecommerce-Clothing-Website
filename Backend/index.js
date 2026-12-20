@@ -30,15 +30,12 @@ import helmet from "helmet";
 import mongoose from "mongoose";
 import { closeRedis } from "./Config/redis.js";
 import { closeEmailQueue } from "./Queue/emailQueue.js";
+import { closeReservationExpiryQueue } from "./Queue/reservationExpiryQueue.js";
 
 const app = express();
 
-// Security: Currently there is no trusted HTTP reverse proxy in the local topology.
-// Explicitly disable trust proxy so an untrusted client cannot spoof their IP
-// via the X-Forwarded-For header to bypass rate limits.
-// IMPORTANT: Before deploying to production behind a real reverse proxy (e.g. Nginx, AWS ALB),
-// you MUST configure this to explicitly trust the proxy's IP/subnet or hop count.
-app.set("trust proxy", false);
+const isRender = process.env.RENDER === "true";
+app.set("trust proxy", isRender ? 1 : false);
 
 // DB
 
@@ -75,6 +72,14 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/admin", adminRoutes);
 
 // Health check
+const supervised = process.env.SHREEJI_SUPERVISED === "1" && Boolean(process.send);
+let workerReadyUntil = 0;
+if (supervised) {
+  process.on("message", message => {
+    if (Number.isFinite(message?.workerReadyUntil)) workerReadyUntil = message.workerReadyUntil;
+  });
+}
+
 app.get("/", (req, res) => {
   res.send("API is running...");
 });
@@ -83,7 +88,10 @@ app.get("/health", (req, res) => {
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({ status: "unhealthy", mongodb: "disconnected" });
   }
-  res.json({ status: "ok", mongodb: "connected" });
+  if (supervised && (!process.connected || Date.now() >= workerReadyUntil)) {
+    return res.status(503).json({ status: "unhealthy", worker: "unavailable" });
+  }
+  res.json({ status: "ok", mongodb: "connected", ...(supervised && { worker: "ready" }) });
 });
 
 // Centralized error handler
@@ -103,6 +111,7 @@ const gracefulShutdown = async (signal) => {
     await new Promise((resolve) => server.close(resolve));
   }
   await closeEmailQueue();
+  await closeReservationExpiryQueue();
   await closeRedis();
   await mongoose.disconnect();
   console.log("Shutdown complete");
@@ -115,11 +124,12 @@ process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 const startServer = async () => {
   await connectDB(CONNECTION_ROLES.API);
   server = app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server is running on ${process.env.BACKEND_URL || `http://localhost:${PORT}`}`);
+    console.log("Server is listening");
+    if (supervised) process.send("listening");
   });
 };
 
-startServer().catch((error) => {
-  console.error("Backend startup failed:", error);
+startServer().catch(() => {
+  console.error("Backend startup failed");
   process.exit(1);
 });

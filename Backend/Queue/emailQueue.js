@@ -14,6 +14,8 @@ export const emailQueue = new Queue("emailQueue", {
   },
 });
 
+emailQueue.on("error", () => console.error("[EmailQueue] Queue connection error"));
+
 /**
  * Enqueue an email job.
  *
@@ -28,11 +30,9 @@ export const emailQueue = new Queue("emailQueue", {
 export const enqueueEmail = async (jobName, payload, options = {}) => {
   try {
     await emailQueue.add(jobName, payload, options);
-  } catch (error) {
+  } catch {
     // Email delivery failure must never cause the parent HTTP request to fail.
-    console.error(
-      `[EmailQueue] Failed to enqueue job [${jobName}] to ${payload?.to}: ${error.message}`
-    );
+    console.error("[EmailQueue] Failed to enqueue email");
   }
 };
 

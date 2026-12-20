@@ -1,13 +1,17 @@
-import { hash } from "bcryptjs";
 import User from "../Models/User.js";
 import generateToken from "../utils/generateToken.js";
-import { enqueueEmail } from "../Queue/emailQueue.js";
-import generateOTP from "../utils/generateOtp.js";
+import { emailQueue, enqueueEmail } from "../Queue/emailQueue.js";
+import { issueOtp } from "../Services/otpEmailService.js";
+import { passwordResetEmailTemplate, welcomeEmailTemplate } from "../utils/accountEmailTemplates.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
 const getFrontendUrl = () => (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
 const getPasswordResetUrl = () => (process.env.PASSWORD_RESET_URL || `${getFrontendUrl()}/login`).replace(/\/$/, "");
+
+const otpUnavailable = res => res.status(503).json({
+  message: "We couldn't queue your verification email. Please try again shortly.",
+});
 
 // REGISTER
 export const registerUser = async (req, res) => {
@@ -17,47 +21,28 @@ export const registerUser = async (req, res) => {
     return res.status(400).json({ message: "Invalid email format" });
   }
 
-  const userExists = await User.findOne({ email });
-  if (userExists) {
-    if (!userExists.isVerified) {
-      userExists.name = name;
-      userExists.password = password;
-      const otp = generateOTP();
-      userExists.otp = otp;
-      userExists.otpExpires = Date.now() + 10 * 60 * 1000;
-      await userExists.save();
+  const accepted = () => res.status(201).json({
+    message: "Registration successful. Please login to continue."
+  });
+  // Registration never changes an existing account or its pending verification.
+  if (await User.exists({ email })) return accepted();
 
-      await enqueueEmail("emailJob", {
-        to: userExists.email,
-        subject: "Verify your account - OTP",
-        html: `<h2>Your OTP is ${otp}</h2><p>Valid for 10 minutes</p>`,
-      });
-    }
-    return res.status(201).json({
-      message: "Registration successful. Please login to continue."
-    });
+  let user;
+  try {
+    user = await User.create({ name, email, password });
+  } catch (error) {
+    // Another registration may have won the unique email index race.
+    if (error.code === 11000 && error.keyPattern?.email) return accepted();
+    throw error;
   }
-
-  const user = await User.create({ name, email, password});
 
   await enqueueEmail("emailJob", {
     to: user.email,
     subject: "Welcome to Shreeji Cloth Store",
-    html: `
-        <div style="font-family: Arial, sans-serif;">
-          <h2>Welcome, ${user.name}!</h2>
-          <p>Thanks for registering at <b>Shreeji Store</b>.</p>
-          <p>Your account has been created successfully.</p>
-          <br />
-          <p>Happy Shopping! 🛍️</p>
-          <p><b>Shreeji Team</b></p>
-        </div>
-      `,
+    html: welcomeEmailTemplate(user.name, `${getFrontendUrl()}/login`),
   });
 
-  res.status(201).json({
-    message: "Registration successful. Please login to continue."
-  });
+  return accepted();
 };
 
 export const loginUser = async (req, res) => {
@@ -69,54 +54,40 @@ export const loginUser = async (req, res) => {
 
   const user = await User.findOne({ email });
 
-  if (!user || user.googleId) {
+  if (!user || user.googleId || !user.password ||
+      typeof password !== "string" || !password || !(await user.matchPassword(password))) {
     return res.status(401).json({ message: "Invalid email or password" });
   }
-  if(!user.isVerified){
-    const otp = generateOTP();
-    user.otp = otp;
-    user.otpExpires = Date.now() + 10 * 60 * 1000;
-    await user.save();
-
-    await enqueueEmail("emailJob", {
-      to: user.email,
-      subject: "Verify your account - OTP",
-      html: `<h2>Your OTP is ${otp}</h2><p>Valid for 10 minutes</p>`,
-    });
+  if (!user.isVerified) {
+    if (!await issueOtp(user, emailQueue)) return otpUnavailable(res);
 
     return res.status(403).json({
       requiresOtp: true,
       userId: user._id,
       email: user.email,
-      message: "OTP sent to your email"
+      message: "Verification email queued"
     });
   }
-  if (user && user.password && (await user.matchPassword(password))) {
-    res.json({
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      isAdmin: user.isAdmin,
-      token: generateToken(user._id),
-    });
-  } else {
-    res.status(401).json({ message: "Invalid email or password" });
-  }
-
-  
+  return res.json({
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    isAdmin: user.isAdmin,
+    token: generateToken(user._id),
+  });
 };
 
 export const verifyOtp = async (req, res) => {
   const { userId, otp} = req.body;
 
-  const user = await User.findById(userId);
-  if(!user || user.otp !== otp || user.otpExpires < Date.now())
+  if (typeof userId !== "string" || !/^[a-f\d]{24}$/i.test(userId) ||
+      typeof otp !== "string" || !/^\d{6}$/.test(otp))
     return res.status(400).json({ message: "Invalid OTP"});
-
-  user.isVerified = true;
-  user.otp = null;
-  user.otpExpires = null;
-  await user.save();
+  const result = await User.updateOne(
+    { _id: userId, otp, otpExpires: { $gt: new Date() }, isVerified: false },
+    { $set: { isVerified: true }, $unset: { otp: 1, otpExpires: 1, otpIssuance: 1 } },
+  );
+  if (!result.matchedCount) return res.status(400).json({ message: "Invalid OTP" });
   
   res.json({message: "OTP verified"});
 };
@@ -130,20 +101,11 @@ export const resendOtp = async (req, res) => {
 
   const user = await User.findOne({ email });
 
-  if (!user) {
+  if (!user || user.isVerified) {
     return res.json({ message: "OTP resent" });
   }
 
-  const otp = generateOTP();
-  user.otp = otp;
-  user.otpExpires = Date.now() + 10 * 60 * 1000;
-  await user.save();
-
-  await enqueueEmail("emailJob", {
-    to: email,
-    subject: "Resend OTP",
-    html: `<h2>Your OTP is ${otp}</h2>`,
-  });
+  if (!await issueOtp(user, emailQueue)) return otpUnavailable(res);
 
   res.json({ message: "OTP resent" });
 };
@@ -177,7 +139,7 @@ export const changePassword = async (req, res) => {
 
     res.json({ message: "Password changed successfully" });
   } catch (error) {
-    console.error("CHANGE PASSWORD ERROR:", error);
+    console.error("CHANGE PASSWORD ERROR");
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -206,11 +168,7 @@ export const forgotPassword = async (req, res) => {
   await enqueueEmail("emailJob", {
     to: user.email,
     subject: "Password Reset Request",
-    html: `
-      <p>You requested a password reset. Click the link below to reset your password:</p>
-      <a href="${resetUrl}">${resetUrl}</a>
-      <p>This link is valid for 1 hour.</p>
-    `,
+    html: passwordResetEmailTemplate(resetUrl),
   }); 
   res.json({ message: genericMessage });
 }

@@ -24,7 +24,6 @@ const Home = () => {
  
   useEffect(() => {
     dispatch(resetProducts());
-    setCurrentPage(1);
   }, [dispatch]);
 
   useEffect(() => {

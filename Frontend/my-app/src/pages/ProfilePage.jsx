@@ -17,7 +17,6 @@ const ProfilePage = () => {
   const { user } = useSelector((state) => state.auth || {});
   const addresses = user?.addresses || [];
   const [activeTab, setActiveTab] = useState("account");
-  const [isEditing, setIsEditing] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
@@ -37,10 +36,8 @@ const ProfilePage = () => {
     country: "India",
   });
 
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-  });
+  const [formData, setFormData] = useState(null);
+  const isEditing = formData !== null;
 
   const handlePasswordChange = (e) => {
     setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
@@ -126,14 +123,12 @@ const ProfilePage = () => {
     );
   };
 
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        name: user.name || "",
-        phone: user.phone || "",
-      });
-    }
-  }, [user]);
+  const toggleProfileEdit = () => {
+    setFormData(isEditing ? null : {
+      name: user.name || "",
+      phone: user.phone || "",
+    });
+  };
 
   useEffect(() => {
     if (activeTab === "orders") {
@@ -159,7 +154,7 @@ const ProfilePage = () => {
         phone: formData.phone,
       }),
     );
-    setIsEditing(false);
+    setFormData(null);
   };
 
   const logoutHandler = () => {
@@ -222,7 +217,7 @@ const ProfilePage = () => {
                         Personal Information
                       </h2>
                       <button
-                        onClick={() => setIsEditing(!isEditing)}
+                        onClick={toggleProfileEdit}
                         className="flex text items-center gap-2 text-xs uppercase"
                       >
                         <Edit2 size={14} />

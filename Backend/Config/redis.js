@@ -17,8 +17,8 @@ export const connection = new Redis(getRedisUrl(), {
 });
 
 connection.on("connect", () => console.log("[Redis] Connected"));
-connection.on("error", (err) => {
-  console.error("[Redis] Connection error:", err.message);
+connection.on("error", () => {
+  console.error("[Redis] Connection error");
 });
 
 // Separate connection for Rate Limiting
@@ -28,8 +28,8 @@ export const rateLimitRedis = new Redis(getRedisUrl(), {
   enableReadyCheck: false,
 });
 
-rateLimitRedis.on("error", (err) => {
-  console.error("[RateLimitRedis] Connection error:", err.message);
+rateLimitRedis.on("error", () => {
+  console.error("[RateLimitRedis] Connection error");
 });
 
 export const closeRedis = async () => {
@@ -42,8 +42,8 @@ export const closeRedis = async () => {
       await rateLimitRedis.quit();
       console.log("[RateLimitRedis] Connection closed gracefully");
     }
-  } catch (err) {
-    console.error("[Redis] Error during shutdown:", err.message);
+  } catch {
+    console.error("[Redis] Error during shutdown");
   }
 
 };

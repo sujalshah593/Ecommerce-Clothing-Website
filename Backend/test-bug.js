@@ -11,7 +11,6 @@ dotenv.config();
   await User.deleteOne({ email: testEmail });
   const user = await User.create({ name: 'Bug Test', email: testEmail, password: 'testpassword' });
   
-  console.log('Original hash:', user.password);
 
   // simulate verifyOtp
   const verifyUser = await User.findById(user._id);
@@ -20,7 +19,6 @@ dotenv.config();
   verifyUser.otpExpires = null;
   await verifyUser.save();
   
-  console.log('Hash after verifyOtp:', verifyUser.password);
   
   if (user.password !== verifyUser.password) {
     console.log('HASH CHANGED!!! DOUBLE HASH DETECTED!!!');

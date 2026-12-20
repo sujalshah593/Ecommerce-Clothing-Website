@@ -24,7 +24,6 @@ async function run() {
     const db = client.db("ecommerce");
     const user = await db.collection("users").findOne({ email });
     const otp = user.otp;
-    console.log("OTP:", otp);
     
     console.log("4. Verifying OTP");
     await api.post("/auth/verify-otp", { userId, otp });

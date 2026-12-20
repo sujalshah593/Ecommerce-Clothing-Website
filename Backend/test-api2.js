@@ -26,7 +26,6 @@ async function run() {
     console.log("3. Fetching OTP from DB");
     const user = await User.findById(userId);
     const otp = user.otp;
-    console.log("OTP:", otp);
     
     console.log("4. Verifying OTP");
     await api.post("/auth/verify-otp", { userId, otp });

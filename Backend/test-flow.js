@@ -34,7 +34,6 @@ const baseURL = 'http://localhost:5000/api/auth';
   // Get OTP from DB
   const user = await User.findById(userId);
   const otp = user.otp;
-  console.log('Retrieved OTP:', otp);
 
   console.log('3. Verifying OTP...');
   await axios.post(`${baseURL}/verify-otp`, { userId, otp });

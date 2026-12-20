@@ -63,7 +63,6 @@ const BoysContent = () => {
   useEffect(() => {
     dispatch(resetProducts());
     fetchedPages.current.clear();
-    setPage(1);
   }, [dispatch]);
 
   // Fetch products

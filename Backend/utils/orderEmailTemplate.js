@@ -1,57 +1,41 @@
-const orderEmailTemplate = ({ user, order }) => {
-  const itemsHtml = order.orderItems
-    .map(
-      (item) => `
-      <tr>
-        <td style="padding:8px;">${item.name}</td>
-        <td style="padding:8px; text-align:center;">${item.qty}</td>
-        <td style="padding:8px; text-align:right;">₹${item.price}</td>
-      </tr>
-    `
-    )
-    .join("");
+import { emailLayout, escapeHtml } from "./emailLayout.js";
 
-  return `
-  <div style="font-family:Arial,Helvetica,sans-serif; background:#f7f7f7; padding:30px;">
-    <div style="max-width:600px; margin:auto; background:white; padding:30px; border-radius:8px;">
-      
-      <h2 style="text-align:center; color:#111;">Thank you for your order, ${user.name}!</h2>
-      <p style="text-align:center; color:#555;">
-        Your order has been successfully placed.
-      </p>
+const money = new Intl.NumberFormat("en-IN", {
+  style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
 
-      <hr style="margin:20px 0;" />
+export default function orderEmailTemplate({ user, order }) {
+  const payment = order.isPaid ? "Paid" : order.paymentMethod === "COD" ? "Cash on delivery" : "Payment pending";
+  const rows = order.orderItems.map(item => `
+    <tr>
+      <td style="padding:14px 8px 14px 0;border-top:1px solid #E8E2EB;overflow-wrap:anywhere;">
+        <strong>${escapeHtml(item.name)}</strong>
+        <div style="font-size:13px;line-height:21px;color:#594F5D;">Qty ${escapeHtml(item.qty)} &times; ${money.format(item.price)}</div>
+      </td>
+      <td align="right" style="padding:14px 0;border-top:1px solid #E8E2EB;">${money.format(item.price * item.qty)}</td>
+    </tr>`).join("");
 
-      <p><strong>Order ID:</strong> ${order._id}</p>
-      <p><strong>Payment Status:</strong> ${order.isPaid ? "Paid" : "Pending"}</p>
-
-      <table width="100%" style="border-collapse:collapse; margin-top:20px;">
-        <thead>
-          <tr style="background:#f1f1f1;">
-            <th style="padding:10px; text-align:left;">Product</th>
-            <th style="padding:10px;">Qty</th>
-            <th style="padding:10px; text-align:right;">Price</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${itemsHtml}
-        </tbody>
+  return emailLayout({
+    title: "Shreeji order confirmation",
+    preview: "Your order is confirmed. Find your order number and payment details inside.",
+    heading: "Order confirmed",
+    intro: user.name ? `Thank you for shopping with us, ${user.name}!` : "Thank you for shopping with us!",
+    body: `<div style="padding:16px 8px;background-color:#EFF5FD;border:1px solid #A8C7F0;border-radius:12px;">
+        <div style="font-size:11px;line-height:18px;font-weight:bold;letter-spacing:1.6px;color:#504461;">ORDER NUMBER</div>
+        <div style="font:700 14px/22px 'Courier New',monospace;word-break:break-all;">${escapeHtml(order._id)}</div>
+      </div>
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;border-collapse:collapse;table-layout:fixed;color:#382A3A;font:15px/22px Poppins,Arial,sans-serif;text-align:left;">
+        <thead><tr>
+          <th scope="col" align="left" width="62%" style="padding-bottom:10px;">Items</th>
+          <th scope="col" align="right" style="padding-bottom:10px;">Amount</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr>
+          <th scope="row" align="left" style="border-top:1px solid #D8C9FF;padding-top:16px;font-size:17px;">Order total</th>
+          <td align="right" style="border-top:1px solid #D8C9FF;padding-top:16px;font-size:18px;font-weight:bold;">${money.format(order.totalPrice)}</td>
+        </tr></tfoot>
       </table>
-
-      <hr style="margin:20px 0;" />
-
-      <h3 style="text-align:right;">Total: ₹${order.totalPrice}</h3>
-
-      <p style="margin-top:30px; color:#777; font-size:14px;">
-        If you have any questions, reply to this email or contact our support.
-      </p>
-
-      <p style="text-align:center; margin-top:40px; font-weight:bold;">
-        — Shreeji Store
-      </p>
-    </div>
-  </div>
-  `;
-};
-
-export default orderEmailTemplate;
+      <p style="margin:6px 0 0;text-align:left;color:#594F5D;font-size:14px;line-height:22px;">Includes tax &middot; <strong>${payment}</strong></p>`,
+    footer: `<strong style="color:#382A3A;">Questions about your order?</strong><br>Reply to this email and include your order number.`,
+  });
+}
