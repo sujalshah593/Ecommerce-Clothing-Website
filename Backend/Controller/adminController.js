@@ -123,20 +123,41 @@ export const updateProduct = async (req, res) => {
 
 export const updateInventory = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
-    if (!product) {
-      return res.status(404).json({ message: "Product not found" });
+    const { id } = req.params;
+    if (!/^[a-f\d]{24}$/i.test(id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
     }
 
-    const newStock = parseInt(req.body.countInStock, 10);
-    if (isNaN(newStock) || newStock < 0) {
+    const { countInStock, expectedStock } = req.body ?? {};
+    const newStock = typeof countInStock === "string" && /^\d+$/.test(countInStock)
+      ? Number(countInStock)
+      : countInStock;
+    if (!Number.isSafeInteger(newStock) || newStock < 0 ||
+        (expectedStock !== undefined && (!Number.isSafeInteger(expectedStock) || expectedStock < 0))) {
       return res.status(400).json({ message: "Invalid stock quantity" });
     }
 
-    product.countInStock = newStock;
-    const updatedProduct = await product.save();
-    res.json(updatedProduct);
+    // Older clients omit the displayed count. Guard at least the read/write window for them.
+    let currentStock = expectedStock;
+    if (currentStock === undefined) {
+      const product = await Product.findById(id).select("countInStock");
+      if (!product) return res.status(404).json({ message: "Product not found" });
+      currentStock = product.countInStock;
+    }
+
+    // Validate only the stock update so legacy product metadata remains untouched.
+    const updatedProduct = await Product.findOneAndUpdate(
+      { _id: id, countInStock: currentStock },
+      { $set: { countInStock: newStock } },
+      { new: true, runValidators: true },
+    );
+    if (updatedProduct) return res.json(updatedProduct);
+    if (!await Product.exists({ _id: id })) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    return res.status(409).json({ message: "Stock changed. Review the latest quantity before updating." });
   } catch (error) {
+    console.error("[Inventory] Stock update failed", { type: error.name });
     res.status(500).json({ message: "Failed to update inventory" });
   }
 };

@@ -58,10 +58,10 @@ const InventoryPage = () => {
 
   const handleAdjustStockSubmit = async (e) => {
     e.preventDefault();
-    const qty = parseInt(adjustStockValue, 10);
-    
-    if (isNaN(qty) || qty < 0) {
-      toast.error("Quantity must be a valid positive integer");
+    if (isUpdating) return;
+    const qty = Number(adjustStockValue);
+    if (!/^\d+$/.test(adjustStockValue) || !Number.isSafeInteger(qty)) {
+      toast.error("Enter a whole number of zero or more.");
       return;
     }
 
@@ -69,7 +69,7 @@ const InventoryPage = () => {
     try {
       const { data } = await api.patch(
         `/admin/products/${selectedProduct._id}/inventory`,
-        { countInStock: qty },
+        { countInStock: qty, expectedStock: selectedProduct.countInStock },
         {
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -77,11 +77,17 @@ const InventoryPage = () => {
         }
       );
       
-      setProducts(products.map(p => p._id === data._id ? data : p));
+      setProducts(previous => previous.map(p => p._id === data._id ? data : p));
       toast.success("Stock updated successfully");
       setIsAdjustModalOpen(false);
-    } catch {
-      toast.error("Failed to update stock");
+    } catch (error) {
+      if (error.response?.status === 409) {
+        setIsAdjustModalOpen(false);
+        toast.error("Stock changed. Review the latest quantity before updating.");
+        await fetchProducts();
+      } else {
+        toast.error(error.userMessage || "Failed to update stock");
+      }
     } finally {
       setIsUpdating(false);
     }
