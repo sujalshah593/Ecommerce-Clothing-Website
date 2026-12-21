@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useSelector } from "react-redux";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import logo from "../assets/logo.png";
 import ProductSearchAutocomplete from "./ProductSearchAutocomplete.jsx";
 
@@ -13,6 +13,26 @@ const Navbar = () => {
   
   const [mobileOpen, setMobileOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  const drawerRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!mobileOpen) return;
+    const drawer = drawerRef.current;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    // The browser's modal layer escapes the blurred header's containing block.
+    drawer.showModal();
+    document.body.style.overflow = "hidden";
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
+      drawer.close();
+    };
+  }, [mobileOpen]);
 
   return (
     <nav className="fixed top-0 w-full z-50 bg-[#FFFAF3]/95 backdrop-blur-md border-b border-[#A8C7F0]/30 px-6 md:px-10 py-3 md:py-4 flex items-center justify-between font-sans transition-all">
@@ -53,7 +73,16 @@ const Navbar = () => {
 
       {/* Right: Cart & Profile */}
       <div className="flex items-center gap-5 shrink-0">
-        <Menu className="lg:hidden w-6 h-6 cursor-pointer text-[#382A3A]" onClick={() => setMobileOpen(true)} />
+        <button
+          type="button"
+          aria-label="Open navigation"
+          aria-haspopup="dialog"
+          aria-expanded={mobileOpen}
+          className="lg:hidden grid size-11 place-items-center cursor-pointer text-[#382A3A]"
+          onClick={() => { setOpen(false); setMobileOpen(true); }}
+        >
+          <Menu aria-hidden="true" className="size-6" />
+        </button>
         
         <Link to="/cart" className="relative hidden md:flex items-center cursor-pointer hover:opacity-80 transition p-1">
           <ShoppingCart className="w-6 h-6 text-[#382A3A]" strokeWidth={2} />
@@ -104,22 +133,30 @@ const Navbar = () => {
 
       {/* Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-[999] lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <div className="absolute left-0 top-0 h-full w-[80%] bg-[#FFFAF3] flex flex-col shadow-xl">
-            <div className="flex items-center justify-between p-4 border-b border-[#A8C7F0]/40">
+        <dialog
+          ref={drawerRef}
+          aria-label="Mobile navigation"
+          onCancel={() => setMobileOpen(false)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setMobileOpen(false);
+          }}
+          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 text-[#382A3A] backdrop:bg-black/40"
+        >
+          <div className="h-full w-[85%] max-w-sm bg-[#FFFAF3] flex flex-col shadow-xl">
+            <div className="flex shrink-0 items-center justify-between p-4 border-b border-[#A8C7F0]/40">
+              <button type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="order-last grid size-11 place-items-center cursor-pointer">
+                <X aria-hidden="true" />
+              </button>
               <Link to="/" onClick={() => setMobileOpen(false)} className="flex items-center">
                 <img src={logo} alt="SHREEJI Logo" className="h-12 w-auto object-contain" />
               </Link>
-              <X onClick={() => setMobileOpen(false)} className="cursor-pointer" />
             </div>
             
-            <div className="p-4 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <div className="mb-6"><ProductSearchAutocomplete compact onNavigate={() => setMobileOpen(false)} /></div>
 
-              <div className="flex flex-col gap-4 uppercase font-semibold text-sm text-[#382A3A]">
-                <Link to="/categories" onClick={() => setMobileOpen(false)} className="hover:text-[#A8C7F0] transition-colors">All Categories</Link>
-                <Link to="/new" onClick={() => setMobileOpen(false)} className="hover:text-[#A8C7F0] transition-colors">New Product</Link>
+              <div className="flex flex-col uppercase font-semibold text-sm text-[#382A3A] [&>a]:py-3 [&>button]:py-3">
+                <Link to="/" onClick={() => setMobileOpen(false)} className="hover:text-[#A8C7F0] transition-colors">Home</Link>
                 <Link to="/Mens" onClick={() => setMobileOpen(false)} className="hover:text-[#A8C7F0] transition-colors">Men</Link>
                 <Link to="/Boys" onClick={() => setMobileOpen(false)} className="hover:text-[#A8C7F0] transition-colors">Boys</Link>
                 <div className="border-t border-[#A8C7F0]/40 my-1" />
@@ -139,7 +176,7 @@ const Navbar = () => {
               </div>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </nav>
   );

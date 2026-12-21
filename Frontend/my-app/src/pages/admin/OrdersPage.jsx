@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, Filter, ChevronRight, Package } from "lucide-react";
+import { Search, Package } from "lucide-react";
 import api from "../../api/axios.js";
 import Pagination from "../../components/Pagination.jsx";
 
@@ -36,7 +36,7 @@ const OrdersPage = () => {
       <div className="flex gap-4">
         <div className="flex-1 relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#111111]" />
-          <input
+          <input aria-label="Search orders"
             className="w-full pl-12 pr-4 py-3 text  bg-[#FFFAF3] border border-[#111111] rounded-lg text-[#111111]"
             placeholder="Search order..."
             value={search}
@@ -44,7 +44,7 @@ const OrdersPage = () => {
           />
         </div>
 
-        <select
+        <select aria-label="Order status"
           value={status}
           onChange={(e) => { setStatus(e.target.value); setCurrentPage(1); }}
           className="bg-[#FFFAF3] border text1 border-[#111111] rounded-lg px-4 text-[#111111]"
@@ -58,10 +58,11 @@ const OrdersPage = () => {
       </div>
 
       <div className="space-y-4">
+        {filtered.length === 0 && <p>No orders found.</p>}
         {paginatedOrders.map((o) => (
           <div
             key={o._id}
-            className="bg-[#FFFAF3] p-6 rounded-lg border border-[#111111]"
+            className="admin-order bg-[#FFFAF3] p-6 rounded-lg border border-[#111111]"
           >
             <div className="flex justify-between items-center">
               <div className="flex gap-4 items-center">

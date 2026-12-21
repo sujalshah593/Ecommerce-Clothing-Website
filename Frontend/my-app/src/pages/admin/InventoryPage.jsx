@@ -1,6 +1,8 @@
+import AdminDialog from "./AdminDialog";
+import AdminProductImage from "./AdminProductImage";
 import { useEffect, useState } from "react";
 import api from "../../api/axios.js";
-import { Search, MoreVertical, Package, AlertTriangle, XCircle, CheckCircle, Edit, X } from "lucide-react";
+import { Search, Package, AlertTriangle, XCircle, CheckCircle, Edit, X } from "lucide-react";
 import { toast } from "react-toastify";
 import Pagination from "../../components/Pagination.jsx";
 
@@ -15,6 +17,7 @@ const InventoryPage = () => {
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustStockValue, setAdjustStockValue] = useState("");
+  const [stockError, setStockError] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
 
   const fetchProducts = async () => {
@@ -61,10 +64,11 @@ const InventoryPage = () => {
     if (isUpdating) return;
     const qty = Number(adjustStockValue);
     if (!/^\d+$/.test(adjustStockValue) || !Number.isSafeInteger(qty)) {
-      toast.error("Enter a whole number of zero or more.");
+      setStockError("Enter a whole number of zero or more.");
       return;
     }
 
+    setStockError("");
     setIsUpdating(true);
     try {
       const { data } = await api.patch(
@@ -86,7 +90,7 @@ const InventoryPage = () => {
         toast.error("Stock changed. Review the latest quantity before updating.");
         await fetchProducts();
       } else {
-        toast.error(error.userMessage || "Failed to update stock");
+        setStockError(error.userMessage || "Failed to update stock");
       }
     } finally {
       setIsUpdating(false);
@@ -97,6 +101,7 @@ const InventoryPage = () => {
     e.stopPropagation();
     setSelectedProduct(product);
     setAdjustStockValue(product.countInStock.toString());
+    setStockError("");
     setIsAdjustModalOpen(true);
   };
 
@@ -106,7 +111,7 @@ const InventoryPage = () => {
   };
 
   return (
-    <div className="admin-page inventory-page relative min-h-[calc(100vh-5rem)] p-8">
+    <div className="admin-page inventory-page">
       <div className="max-w-7xl mx-auto">
         <div className="mb-12">
           <h1 className="text-5xl font-serif mb-3 text-[#111111] text1">Inventory</h1>
@@ -115,7 +120,7 @@ const InventoryPage = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 text md:grid-cols-4 gap-6 mb-12">
+        <div className="admin-metrics grid grid-cols-1 text md:grid-cols-4 gap-6 mb-12">
           <div className="border rounded p-6 bg-[#FFFAF3] shadow-sm">
             <p className="text-[10px] font-bold text1 uppercase tracking-[0.2em] text-[#6B7280] mb-3 flex items-center gap-2">
               <Package className="w-4 h-4" /> Total Products
@@ -151,11 +156,11 @@ const InventoryPage = () => {
           </div>
         </div>
 
-        <div className="border rounded p-6 mb-8 space-y-4 bg-[#FFFAF3] shadow-sm">
+        <div className="admin-filters border rounded p-6 mb-8 space-y-4 bg-[#FFFAF3] shadow-sm">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1 relative">
               <Search className="absolute left-4 top-3 w-5 h-5 text-[#382A3A]/40" />
-              <input
+              <input aria-label="Search inventory"
                 type="text"
                 placeholder="Search products by name..."
                 value={searchTerm}
@@ -168,6 +173,7 @@ const InventoryPage = () => {
               {["All", "In Stock", "Low Stock", "Out of Stock"].map((status) => (
                 <button
                   key={status}
+                  aria-pressed={statusFilter === status}
                   onClick={() => { setStatusFilter(status); setCurrentPage(1); }}
                   className={`px-6 text py-3 text-[10px] font-bold uppercase tracking-[0.1em] ${
                     statusFilter === status
@@ -182,9 +188,9 @@ const InventoryPage = () => {
           </div>
         </div>
 
-        <div className="border rounded bg-[#FFFAF3] shadow-sm overflow-hidden">
+        <div className="border rounded bg-[#FFFAF3] shadow-sm admin-list overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="admin-records w-full">
               <thead className="border-b bg-[#D8C9FF]/20">
                 <tr>
                   <th className="px-6 py-4 text1 text-[#111111] text-left text-[10px] font-bold uppercase tracking-[0.2em]">Product</th>
@@ -210,28 +216,24 @@ const InventoryPage = () => {
                       className="border-b hover:bg-[#FFFAF3] cursor-pointer transition"
                       onClick={() => openDetailsModal(product)}
                     >
-                      <td className="px-6 py-4">
+                      <td data-label="Product" className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={product.image}
-                            alt={product.name}
-                            className="w-10 h-10 object-cover rounded border"
-                          />
-                          <span className="font-medium text-sm text-[#111111] line-clamp-1">{product.name}</span>
+                          <AdminProductImage src={product.image} className="w-10 h-10 object-cover rounded border" />
+                          <button type="button" className="text-left font-medium text-sm" aria-label={"Stock details for " + product.name}>{product.name}</button>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-[#6B7280]">{product.category}</td>
-                      <td className="px-6 py-4 text-sm text-[#111111] font-medium">₹{product.price}</td>
-                      <td className="px-6 py-4 text-sm font-bold text-[#111111]">{product.countInStock}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="Category" className="px-6 py-4 text-sm text-[#6B7280]">{product.category}</td>
+                      <td data-label="Price" className="px-6 py-4 text-sm text-[#111111] font-medium">₹{product.price}</td>
+                      <td data-label="Current stock" className="px-6 py-4 text-sm font-bold text-[#111111]">{product.countInStock}</td>
+                      <td data-label="Status" className="px-6 py-4">
                         <span className={`text-[10px] font-bold uppercase px-3 py-1 rounded-full whitespace-nowrap ${statusClass}`}>
                           {status}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-xs text-[#6B7280]">
+                      <td data-label="Last updated" className="px-6 py-4 text-xs text-[#6B7280]">
                         {new Date(product.updatedAt).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td data-label="Actions" className="px-6 py-4 text-right">
                         <button 
                           onClick={(e) => openAdjustModal(product, e)}
                           className="flex items-center gap-1 ml-auto text-[10px] font-bold uppercase tracking-[0.1em] text-[#382A3A] hover:text-blue-800 bg-[#D8C9FF]/20 hover:bg-blue-100 px-3 py-1.5 rounded transition"
@@ -257,18 +259,18 @@ const InventoryPage = () => {
 
       {/* DETAILS MODAL */}
       {isDetailsModalOpen && selectedProduct && (
-        <div className="absolute inset-0 z-50 flex items-start justify-center p-4 pt-32" style={{ minHeight: '100%', backgroundColor: 'rgba(0, 0, 0, 0.4)', backdropFilter: 'blur(4px)' }}>
-          <div className="bg-[#FFFAF3] rounded-xl shadow-2xl overflow-hidden sticky top-32" style={{ maxWidth: '500px', width: '100%' }}>
+        <AdminDialog label="Stock details" onDismiss={() => setIsDetailsModalOpen(false)}>
+          <div className="admin-dialog-panel rounded-xl" style={{ maxWidth: '500px', width: '100%' }}>
             <div className="flex justify-between items-center p-6 border-b">
               <h2 className="text-xl font-bold text-[#111111] m-0">Stock Details</h2>
-              <button onClick={() => setIsDetailsModalOpen(false)} className="text-[#382A3A]/40 hover:text-[#382A3A]/70">
+              <button aria-label="Close" onClick={() => setIsDetailsModalOpen(false)} className="text-[#382A3A]/40 hover:text-[#382A3A]/70">
                 <X className="w-5 h-5" />
               </button>
             </div>
             
             <div className="p-6">
               <div className="flex items-start gap-4 mb-6">
-                <img src={selectedProduct.image} alt={selectedProduct.name} className="w-24 h-24 object-cover rounded-lg border" />
+                <AdminProductImage src={selectedProduct.image} className="w-24 h-24 object-cover rounded-lg border" />
                 <div>
                   <h3 className="font-bold text-lg text-[#111111]">{selectedProduct.name}</h3>
                   <p className="text-sm text-[#382A3A]/60 mb-1">{selectedProduct.category}</p>
@@ -284,20 +286,20 @@ const InventoryPage = () => {
 
               <div className="bg-[#D8C9FF]/20 text-blue-800 text-xs p-4 rounded-lg flex gap-3 items-start border border-blue-100">
                 <AlertTriangle className="w-5 h-5 flex-shrink-0 text-[#382A3A]" />
-                <p><strong>Inventory is controlled by successful order/payment transactions.</strong> Stock is strictly deducted only once per order, upon successful payment validation.</p>
+                <p>Available stock excludes items held for active checkouts. Failed or expired reservations release those items.</p>
               </div>
             </div>
           </div>
-        </div>
+        </AdminDialog>
       )}
 
       {/* ADJUST MODAL */}
       {isAdjustModalOpen && selectedProduct && (
-        <div className="absolute inset-0 z-50 flex items-start justify-center p-4 pt-32" style={{ minHeight: '100%', backgroundColor: 'rgba(0, 0, 0, 0.4)', backdropFilter: 'blur(4px)' }}>
-          <div className="bg-[#FFFAF3] rounded-xl shadow-2xl overflow-hidden sticky top-32" style={{ maxWidth: '400px', width: '100%' }}>
+        <AdminDialog label="Adjust stock" busy={isUpdating} onDismiss={() => setIsAdjustModalOpen(false)}>
+          <div className="admin-dialog-panel rounded-xl" style={{ maxWidth: '400px', width: '100%' }}>
             <div className="flex justify-between items-center p-6 border-b">
               <h2 className="text-xl font-bold text-[#111111] m-0">Adjust Stock</h2>
-              <button onClick={() => setIsAdjustModalOpen(false)} className="text-[#382A3A]/40 hover:text-[#382A3A]/70">
+              <button disabled={isUpdating} aria-label="Close" onClick={() => setIsAdjustModalOpen(false)} className="text-[#382A3A]/40 hover:text-[#382A3A]/70">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -316,8 +318,9 @@ const InventoryPage = () => {
                   </div>
                 </div>
                 <div className="flex-1">
-                  <label className="text-sm text-[#382A3A]/70 mb-1 block">New Value</label>
+                  <label htmlFor="new-stock" className="text-sm text-[#382A3A]/70 mb-1 block">New Value</label>
                   <input
+                    id="new-stock"
                     type="number"
                     min="0"
                     required
@@ -328,8 +331,10 @@ const InventoryPage = () => {
                 </div>
               </div>
               
+              {stockError && <p role="alert">{stockError}</p>}
               <div className="flex gap-3 justify-end">
                 <button
+                  disabled={isUpdating}
                   type="button"
                   onClick={() => setIsAdjustModalOpen(false)}
                   className="px-4 py-2 border rounded text-sm font-bold text-[#382A3A]/70 hover:bg-[#FFFAF3]"
@@ -346,7 +351,7 @@ const InventoryPage = () => {
               </div>
             </form>
           </div>
-        </div>
+        </AdminDialog>
       )}
     </div>
   );

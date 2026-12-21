@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axios.js";
-import { Search, MoreVertical, Mail, Calendar, LogIn } from "lucide-react";
+import { Search, Mail, Calendar } from "lucide-react";
 import Pagination from "../../components/Pagination.jsx";
 
 const UsersPage = () => {
@@ -46,7 +46,7 @@ const UsersPage = () => {
   const paginatedUsers = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
-    <div className="admin-page users-page p-8">
+    <div className="admin-page users-page">
       <div className="max-w-7xl mx-auto">
         <div className="mb-12">
           <h1 className="text-5xl font-serif mb-3 text-[#111111] text1">Customer Directory</h1>
@@ -55,7 +55,7 @@ const UsersPage = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 text md:grid-cols-3 gap-6 mb-12">
+        <div className="admin-metrics grid grid-cols-1 text md:grid-cols-3 gap-6 mb-12">
           <div className="border rounded p-6">
             <p className="text-[10px] font-bold text1  uppercase tracking-[0.2em] text-[#6B7280] mb-3">
               Total Users
@@ -82,11 +82,11 @@ const UsersPage = () => {
           </div>
         </div>
 
-        <div className="border rounded p-6 mb-8 space-y-4">
+        <div className="admin-filters border rounded p-6 mb-8 space-y-4">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1 relative">
               <Search className="absolute left-4 top-3 w-5 h-5 text-[#382A3A]/40" />
-              <input
+              <input aria-label="Search users"
                 type="text"
                 placeholder="Search by name or email..."
                 value={searchTerm}
@@ -99,6 +99,7 @@ const UsersPage = () => {
               {["All", "Active", "Inactive"].map((status) => (
                 <button
                   key={status}
+                  aria-pressed={statusFilter === status}
                   onClick={() => { setStatusFilter(status); setCurrentPage(1); }}
                   className={`px-6 text py-3 text-[10px] font-bold uppercase tracking-[0.1em] ${
                     statusFilter === status
@@ -113,9 +114,9 @@ const UsersPage = () => {
           </div>
         </div>
 
-        <div className="border rounded overflow-hidden">
+        <div className="border rounded admin-list overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="admin-records w-full">
               <thead className="border-b bg-[#D8C9FF]/20">
                 <tr>
                   <th className="px-6 py-4 text1 text-[#111111] text-left text-[10px] font-bold uppercase tracking-[0.2em]">
@@ -133,9 +134,7 @@ const UsersPage = () => {
                   <th className="px-6 py-4 text-left text-[10px] font-bold text1 text-[#111111] uppercase tracking-[0.2em]">
                     Status
                   </th>
-                  <th className="px-6 py-4 text-right text-[10px] font-bold text1 text-[#111111] uppercase tracking-[0.2em]">
-                    Actions
-                  </th>
+
                 </tr>
               </thead>
 
@@ -145,29 +144,29 @@ const UsersPage = () => {
                     key={user._id}
                     className="border-b hover:bg-[#FFFAF3]"
                   >
-                    <td className="px-6 text text-[#111111] py-4 font-medium">
+                    <td data-label="Name" className="px-6 text text-[#111111] py-4 font-medium">
                       {user.name || "No Name"}
                     </td>
 
-                    <td className="px-6 py-4 text-sm text-[#111111]">
+                    <td data-label="Email" className="px-6 py-4 text-sm text-[#111111]">
                       <div className="flex text items-center gap-2">
                         <Mail className="w-4 h-4" />
                         {user.email}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 text-sm text-[#111111]">
+                    <td data-label="Registered" className="px-6 py-4 text-sm text-[#111111]">
                       <div className="flex text items-center gap-2">
                         <Calendar className="w-4 h-4" />
                         {new Date(user.createdAt).toLocaleDateString()}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 ext text-[#111111] font-medium">
+                    <td data-label="Orders" className="px-6 py-4 ext text-[#111111] font-medium">
                       {user.totalOrders || 0}
                     </td>
 
-                    <td className="px-6 py-4">
+                    <td data-label="Status" className="px-6 py-4">
                       <span
                         className={`text-[10px] font-bold text uppercase px-3 py-1 rounded ${
                           user.isVerified
@@ -179,11 +178,7 @@ const UsersPage = () => {
                       </span>
                     </td>
 
-                    <td className="px-6 py-4 text-right">
-                      <button className="text-[#6B7280] hover:text-[#111111]">
-                        <MoreVertical className="w-5 h-5" />
-                      </button>
-                    </td>
+
                   </tr>
                 ))}
               </tbody>
@@ -199,9 +194,7 @@ const UsersPage = () => {
 
         <Pagination page={currentPage} pageSize={pageSize} total={filteredUsers.length} onPageChange={setCurrentPage} label="users" />
 
-        <div className="mt-6 text text-sm text-[#6B7280]">
-          Showing {filteredUsers.length} of {users.length} users
-        </div>
+
       </div>
     </div>
   );

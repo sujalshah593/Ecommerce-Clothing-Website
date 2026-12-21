@@ -16,12 +16,12 @@ const HeroSection = () => {
         {/* Right Sub-text and Button */}
         <div className="flex flex-col gap-8 md:mb-4 max-w-xs">
           <p className="text-xs md:text-sm font-semibold leading-[1.6] uppercase text-[#382A3A] tracking-wide">
-            DISCOVER TRENDSETTING STYLES FOR MEN, WOMEN, AND KIDS — FROM TIMELESS CLASSICS TO BOLD STREETWEAR.
+            DISCOVER TRENDSETTING STYLES FOR MEN AND BOYS — FROM TIMELESS CLASSICS TO BOLD STREETWEAR.
           </p>
-          <button className="flex items-center justify-between border-2 border-[#A8C7F0] text-[#A8C7F0] rounded-full px-5 py-3 w-[260px] hover:bg-[#A8C7F0] hover:text-[#382A3A] transition duration-300 group">
+          <a href="#collections" className="flex items-center justify-between border-2 border-[#A8C7F0] text-[#A8C7F0] rounded-full px-5 py-3 w-[260px] hover:bg-[#A8C7F0] hover:text-[#382A3A] transition duration-300 group">
             <span className="text-xs font-bold tracking-widest">SHOP NEW ARRIVALS</span>
             <ArrowRight className="w-4 h-4 text-[#A8C7F0] group-hover:text-[#382A3A] transition" />
-          </button>
+          </a>
         </div>
       </div>
 

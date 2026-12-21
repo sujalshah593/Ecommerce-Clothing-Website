@@ -23,7 +23,8 @@ import {
 const CHECKOUT_KEY_STORAGE = "shreeji:checkout:idempotency-key";
 const RAZORPAY_ATTEMPT_STORAGE = "shreeji:checkout:razorpay-attempt";
 
-const createCheckoutFingerprint = ({ orderItems, shippingAddress }) => JSON.stringify({
+const createCheckoutFingerprint = ({ orderItems, shippingAddress, code }) => JSON.stringify({
+  code,
   items: [...orderItems]
     .map(({ product, qty }) => ({ product: String(product), qty: Number(qty) }))
     .sort((left, right) => left.product.localeCompare(right.product)),
@@ -44,6 +45,9 @@ const createCartFingerprint = (items) => JSON.stringify(
 const CheckoutPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [promo, setPromo] = useState("");
+  const [quote, setQuote] = useState(null);
+  const [quoting, setQuoting] = useState(false);
   const [formError, setFormError] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("card");
@@ -97,6 +101,7 @@ const CheckoutPage = () => {
     const nextAttempt = {
       idempotencyKey: createIdempotencyKey(),
       fingerprint,
+      quote: payload.code ? quote : null,
       cartFingerprint: createCartFingerprint(cartItems),
       payload,
       formData,
@@ -124,6 +129,10 @@ const CheckoutPage = () => {
       headers: { "Idempotency-Key": savedAttempt.idempotencyKey },
     });
     sessionStorage.setItem(CHECKOUT_KEY_STORAGE, savedAttempt.idempotencyKey);
+    if (savedAttempt.payload.code && savedAttempt.quote) {
+      setPromo(savedAttempt.payload.code);
+      setQuote(savedAttempt.quote);
+    }
     if (savedAttempt.formData) setFormData((current) => ({ ...current, ...savedAttempt.formData }));
     setOrderStep("payment");
     return data;
@@ -160,9 +169,28 @@ const CheckoutPage = () => {
     (acc, item) => acc + item.qty * item.price,
     0,
   );
-  const tax = Math.round(subtotal * 0.1);
+  const applied = quote?.cart === createCartFingerprint(cartItems) ? quote : null;
+  const discount = applied ? subtotal - applied.subtotal : 0;
+  const tax = Math.round((applied?.subtotal ?? subtotal) * 0.1);
+
+  async function checkPromo() {
+    if (quoting || !promo.trim()) return;
+    setQuoting(true);
+    try {
+      const code = promo.trim().toUpperCase();
+      const { data } = await api.post("/orders/quote-offer", {
+        code, orderItems: cartItems.map(item => ({ product: item._id, qty: item.qty })),
+      });
+      setQuote({ ...data, code, cart: createCartFingerprint(cartItems) });
+    } catch (error) {
+      setQuote(null);
+      toast.error(error.response?.data?.message || "Could not apply this code.");
+    } finally {
+      setQuoting(false);
+    }
+  }
   const shipping = 0;
-  const total = subtotal + tax + shipping;
+  const total = applied?.totalPrice ?? (subtotal + tax + shipping);
 
   const loadRazorpay = () => new Promise((resolve, reject) => {
     if (window.Razorpay) return resolve(true);
@@ -190,7 +218,10 @@ const CheckoutPage = () => {
 
     // STEP 2 — payment & order
     try {
+      if (quoting || (promo.trim() && !applied)) return showCheckoutError("Apply or clear your promo code first.");
       const orderPayload = {
+        code: applied?.code,
+        quotedTotal: applied?.totalPrice,
         orderItems: cartItems.map((i) => ({
           qty: i.qty,
           product: i._id,
@@ -259,6 +290,7 @@ const CheckoutPage = () => {
       });
     } catch (error) {
       const responseMessage = error.response?.data?.message;
+      if (applied && [400, 409].includes(error.response?.status)) setQuote(null);
       if (error.response?.status === 409 && responseMessage === "This item is currently unavailable. Please try again shortly.") {
         showCheckoutError("This item is currently unavailable. Please try again shortly.");
       } else {
@@ -415,13 +447,13 @@ const CheckoutPage = () => {
 
               <div className="mt-6 border-y border-[#A8C7F0]/25 py-5">
                 <label htmlFor="checkout-promo-code" className="mb-2 flex items-center gap-2 text-sm font-medium text-[#382A3A]"><Tag className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />Promo code</label>
-                <div className="flex gap-2"><input id="checkout-promo-code" type="text" placeholder="Enter code" disabled className="min-w-0 flex-1 rounded-lg border border-[#A8C7F0]/35 bg-[#FFFAF3] px-3 py-2.5 text-sm text-[#382A3A] outline-none placeholder:text-[#382A3A]/40 disabled:cursor-not-allowed disabled:opacity-70" /><button type="button" disabled className="rounded-lg border border-[#A8C7F0]/40 px-3 text-sm font-semibold text-[#382A3A]/55 disabled:cursor-not-allowed">Apply</button></div>
-                <p className="mt-2 text-xs text-[#382A3A]/55">Promo codes are not available for this order</p>
+                <div className="flex gap-2"><input id="checkout-promo-code" type="text" placeholder="Enter code" value={promo} maxLength={30} disabled={quoting || placingOrder} onChange={e => { setPromo(e.target.value); setQuote(null); }} className="min-w-0 flex-1 rounded-lg border border-[#A8C7F0]/35 bg-[#FFFAF3] px-3 py-2.5 text-sm text-[#382A3A] outline-none placeholder:text-[#382A3A]/40 disabled:cursor-not-allowed disabled:opacity-70" /><button type="button" disabled={quoting || placingOrder || !promo.trim()} onClick={checkPromo} className="rounded-lg border border-[#A8C7F0]/40 px-3 text-sm font-semibold text-[#382A3A]/55 disabled:cursor-not-allowed">{quoting ? "Checking..." : "Apply"}</button></div>
+                <p className="mt-2 text-xs text-[#382A3A]/55">{applied ? applied.code + " applied" : "Enter a Shreeji offer code, if you have one."}</p>
               </div>
 
               <dl className="space-y-3 border-b border-[#A8C7F0]/25 py-5 text-sm">
                 <div className="flex justify-between gap-4 text-[#382A3A]/65"><dt>Subtotal</dt><dd className="font-medium tabular-nums text-[#382A3A]">₹{subtotal.toLocaleString("en-IN")}</dd></div>
-                <div className="flex justify-between gap-4 text-[#382A3A]/65"><dt>Discount</dt><dd className="font-medium tabular-nums text-[#382A3A]">₹0</dd></div>
+                <div className="flex justify-between gap-4 text-[#382A3A]/65"><dt>Discount</dt><dd className="font-medium tabular-nums text-[#382A3A]">₹{discount.toLocaleString("en-IN")}</dd></div>
                 <div className="flex justify-between gap-4 text-[#382A3A]/65"><dt>Shipping</dt><dd className="font-medium text-[#382A3A]">{shipping === 0 ? "Free" : `₹${shipping.toLocaleString("en-IN")}`}</dd></div>
                 <div className="flex justify-between gap-4 text-[#382A3A]/65"><dt>Tax</dt><dd className="font-medium tabular-nums text-[#382A3A]">₹{tax.toLocaleString("en-IN")}</dd></div>
               </dl>

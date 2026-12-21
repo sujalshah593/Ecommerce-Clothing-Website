@@ -1,3 +1,5 @@
+import AdminDialog from "./AdminDialog";
+import AdminProductImage from "./AdminProductImage";
 import { useEffect, useState } from "react";
 import { Search, Plus, Edit2, Trash2, Eye } from "lucide-react";
 import api from "../../api/axios.js";
@@ -8,6 +10,9 @@ const ProductsPage = () => {
   const [products, setProducts] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState("");
   const pageSize = 8;
 
   useEffect(() => {
@@ -20,19 +25,28 @@ const ProductsPage = () => {
     setProducts((prev) => prev.filter((p) => p._id !== id));
   };
 
-  const updateHandler = async (p) => {
-    const name = prompt("Name", p.name);
-    const price = prompt("Price", p.price);
-    const image = prompt("Image URL", p.image);
-    if (!name || !price) return;
-
-    const { data } = await api.put(`/admin/products/${p._id}`, {
-      name,
-      price: Number(price),
-      image,
-    });
-
-    setProducts((prev) => prev.map((x) => (x._id === p._id ? data : x)));
+  const updateHandler = async (event) => {
+    event.preventDefault();
+    if (saving) return;
+    const { name, price, image } = Object.fromEntries(new FormData(event.currentTarget));
+    if (!name.trim() || !price) {
+      setEditError("Enter a name and price.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data } = await api.put("/admin/products/" + editing._id, {
+        name,
+        price: Number(price),
+        image,
+      });
+      setProducts((prev) => prev.map((x) => (x._id === editing._id ? data : x)));
+      setEditing(null);
+    } catch (error) {
+      setEditError(error.userMessage || "Unable to save product changes.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const filtered = products.filter(
@@ -42,7 +56,6 @@ const ProductsPage = () => {
     );
   const paginatedProducts = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  if (!products) return <TruckLoader />;
   return (
     <div className="admin-page products-page space-y-8">
       <div className="flex items-center justify-between">
@@ -61,7 +74,7 @@ const ProductsPage = () => {
 
       <div className="relative">
         <Search className="absolute font-serif left-4 top-1/2 -translate-y-1/2 text-[#111111]" />
-        <input
+        <input aria-label="Search products"
           value={searchTerm}
           onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
           placeholder="Search by name or id..."
@@ -69,8 +82,8 @@ const ProductsPage = () => {
         />
       </div>
 
-      <div className="bg-[#FFFAF3] font-serif rounded-lg border border-slate-700 overflow-hidden">
-        <table className="w-full ">
+      <div className="bg-[#FFFAF3] font-serif rounded-lg border border-slate-700 admin-list overflow-hidden">
+        <table className="admin-records w-full">
           <thead className="bg-[#FFFAF3] text1">
             <tr>
               <th className="px-6 py-4 text-left">Image</th>
@@ -87,21 +100,19 @@ const ProductsPage = () => {
                 key={p._id}
                 className="border-b text border-slate-700 hover:bg-slate-700/50"
               >
-                <td className="px-6 py-4">
-                  <img src={p.image} alt={p.name} className="w-10 h-10 object-cover rounded-md" />
+                <td data-label="Image" className="px-6 py-4">
+                  <AdminProductImage src={p.image} className="w-10 h-10 object-cover rounded-md" />
                 </td>
-                <td className="px-6 py-4">{p.name}</td>
-                <td className="px-6 py-4">{p.category || "-"}</td>
-                <td className="px-6 py-4">₹{p.price}</td>
-                <td className="px-6 py-4">{p.countInStock}</td>
-                <td className="px-6 py-4 flex gap-3">
-                  <button>
-                    <Eye size={16} />
-                  </button>
-                  <button onClick={() => updateHandler(p)}>
+                <td data-label="Name" className="px-6 py-4">{p.name}</td>
+                <td data-label="Category" className="px-6 py-4">{p.category || "-"}</td>
+                <td data-label="Price" className="px-6 py-4">₹{p.price}</td>
+                <td data-label="Stock" className="px-6 py-4">{p.countInStock}</td>
+                <td data-label="Actions" className="px-6 py-4 flex gap-3">
+                  <Link to={"/product/" + p._id} aria-label={"View " + p.name}><Eye size={18} /></Link>
+                  <button aria-label={"Edit " + p.name} onClick={() => { setEditError(""); setEditing(p); }}>
                     <Edit2 size={16} />
                   </button>
-                  <button onClick={() => deleteHandler(p._id)}>
+                  <button aria-label={"Delete " + p.name} onClick={() => deleteHandler(p._id)}>
                     <Trash2 size={16} />
                   </button>
                 </td>
@@ -109,8 +120,24 @@ const ProductsPage = () => {
             ))}
           </tbody>
         </table>
+        {filtered.length === 0 && <p className="p-6 text-center">No products found.</p>}
       </div>
       <Pagination page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setCurrentPage} label="products" />
+      {editing && (
+        <AdminDialog label="Edit product" onDismiss={() => setEditing(null)} busy={saving}>
+          <form className="admin-dialog-panel admin-edit" onSubmit={updateHandler}>
+            <h2>Edit product</h2>
+            <label>Name<input name="name" defaultValue={editing.name} required /></label>
+            <label>Price (INR)<input name="price" type="number" step="any" defaultValue={editing.price} required /></label>
+            <label>Image URL<input name="image" defaultValue={editing.image || ""} /></label>
+            {editError && <p role="alert">{editError}</p>}
+            <div className="flex gap-3 justify-end">
+              <button type="button" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
+              <button type="submit" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button>
+            </div>
+          </form>
+        </AdminDialog>
+      )}
     </div>
   );
 };

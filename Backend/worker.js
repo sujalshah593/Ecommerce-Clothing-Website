@@ -3,6 +3,7 @@ dotenv.config({ path: new URL("./.env", import.meta.url) });
 import mongoose from "mongoose";
 
 import { createEmailWorker } from "./Queue/emailWorker.js";
+import { createNewsletterWorker } from "./Queue/newsletterWorker.js";
 import { missingEmailConfig } from "./utils/sendEmail.js";
 import { createReservationExpiryWorker } from "./Queue/reservationExpiryWorker.js";
 import { closeRedis } from "./Config/redis.js";
@@ -13,6 +14,7 @@ import { recoverReservationExpiries } from "./Services/reservationExpiryRecovery
 import { recordReservationWorkerHeartbeat } from "./utils/workerHeartbeat.js";
 
 let emailWorker;
+let newsletterWorker;
 let reservationWorker;
 let recoveryTimer;
 let recovery;
@@ -26,7 +28,7 @@ const gracefulShutdown = async (signal) => {
   if (recoveryTimer) clearInterval(recoveryTimer);
   process.send?.("unready");
   // Close workers first so no new jobs are picked up.
-  await Promise.all([emailWorker?.close(), reservationWorker?.close()].filter(Boolean));
+  await Promise.all([emailWorker?.close(), reservationWorker?.close(), newsletterWorker?.close()].filter(Boolean));
   await recovery?.catch(() => {});
   // Then close the queue producer connection
   await closeEmailQueue();
@@ -57,6 +59,7 @@ const start = async () => {
     console.error("[Worker] Email unavailable. Check email provider and sender configuration.");
   }
   emailWorker = createEmailWorker();
+  newsletterWorker = createNewsletterWorker();
   reservationWorker = createReservationExpiryWorker();
   for (const worker of [emailWorker, reservationWorker]) {
     worker.on("error", () => process.send?.("unready"));

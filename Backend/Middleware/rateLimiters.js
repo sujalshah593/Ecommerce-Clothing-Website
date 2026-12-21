@@ -43,6 +43,15 @@ export const loginLimiter = (req, res, next) => {
 };
 
 /** POST /api/auth/register — 10 requests / 1 hour / IP */
+export const newsletterLimiter = rateLimit({
+  ...defaultOptions,
+  store: createStore("newsletter-signup"),
+  passOnStoreError: false,
+  windowMs: 60 * 60 * 1000,
+  limit: 6,
+  message: { message: "Too many requests. Try again in an hour." },
+});
+
 export const registerLimiter = rateLimit({
   ...defaultOptions,
   store: createStore("register"),

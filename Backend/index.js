@@ -24,6 +24,7 @@ import "./Config/passport.js";
 import productRoutes from "./Routes/productRoutes.js";
 import orderRoutes from "./Routes/orderRoutes.js";
 import adminRoutes from "./Routes/adminRoutes.js";
+import { newsletter } from "./Routes/newsletterRoutes.js";
 import cartRoutes from "./Routes/cartRoutes.js";
 import { errorHandler } from "./Middleware/errorMiddleware.js";
 import helmet from "helmet";
@@ -70,6 +71,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/newsletter", newsletter);
 
 // Health check
 const supervised = process.env.SHREEJI_SUPERVISED === "1" && Boolean(process.send);

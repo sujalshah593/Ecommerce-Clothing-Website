@@ -12,6 +12,8 @@ const orderSchema = new mongoose.Schema(
       {
         name: String,
         qty: Number,
+        cancelledQty: { type: Number, min: 0 },
+        returnedQty: { type: Number, min: 0 },
         image: String,
         price: Number,
         product: {

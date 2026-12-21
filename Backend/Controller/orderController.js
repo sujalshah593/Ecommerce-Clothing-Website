@@ -1,3 +1,4 @@
+import { applyOffer } from "../Services/newsletter.js";
 import crypto from "crypto";
 import mongoose from "mongoose";
 import Order from "../Models/Order.js";
@@ -26,7 +27,7 @@ import {
 const TAX_RATE = 0.1;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
-const getValidatedOrderData = async (items, { checkAvailableStock = true } = {}) => {
+const getValidatedOrderData = async (items, { checkAvailableStock = true, code, user, quotedTotal } = {}) => {
   if (!Array.isArray(items) || items.length === 0) {
     const error = new Error("No order items"); error.status = 400; throw error;
   }
@@ -46,9 +47,13 @@ const getValidatedOrderData = async (items, { checkAvailableStock = true } = {})
     }
     return { name: productRecord.name, qty, image: productRecord.image, price: productRecord.price, product: productRecord._id };
   });
+  if (code) await applyOffer(code, user, orderItems);
   const subtotal = orderItems.reduce((sum, item) => sum + item.qty * item.price, 0);
   const totalPrice = subtotal + Math.round(subtotal * TAX_RATE);
   if (!Number.isFinite(totalPrice) || totalPrice <= 0) { const error = new Error("Invalid order amount"); error.status = 400; throw error; }
+  if (code && quotedTotal !== undefined && totalPrice !== quotedTotal) {
+    throw Object.assign(new Error("Prices changed. Apply your offer again."), { status: 409 });
+  }
   return { orderItems, totalPrice };
 };
 
@@ -180,10 +185,18 @@ const waitForRazorpayOrder = async (orderId, userId) => {
   return Order.findOne({ _id: orderId, user: userId, paymentMethod: "RAZORPAY" });
 };
 
+export const quoteOffer = async (req, res) => {
+  if (!req.body?.code) return res.status(400).json({ message: "Enter an offer code." });
+  const { orderItems, totalPrice } = await getValidatedOrderData(req.body.orderItems, {
+    code: req.body.code, user: req.user,
+  });
+  res.json({ totalPrice, subtotal: orderItems.reduce((sum, item) => sum + item.qty * item.price, 0) });
+};
+
 export const createOrder = async (req, res) => {
   try {
     const { orderItems, shippingAddress, paymentMethod = "COD" } = req.body;
-    const { orderItems: validatedItems, totalPrice } = await getValidatedOrderData(orderItems);
+    const { orderItems: validatedItems, totalPrice } = await getValidatedOrderData(orderItems, { code: req.body.code, user: req.user, quotedTotal: req.body.quotedTotal });
     if (paymentMethod.toUpperCase() !== "COD") return res.status(400).json({ message: "Use /api/orders/payment-order for online payments" });
     const createdOrder = await runTransaction(async (session) => {
       const [order] = await Order.create([{ user: req.user._id, orderItems: validatedItems, shippingAddress, totalPrice, paymentMethod: "COD", paymentStatus: "pending", isPaid: false, inventoryDeducted: false, statusHistory: [{ status: "Placed" }] }], { session });
@@ -210,7 +223,9 @@ export const createPaymentOrder = async (req, res) => {
       return res.status(400).json({ message: "A valid Idempotency-Key header is required" });
     }
 
-    const { orderItems: validatedItems, totalPrice } = await getValidatedOrderData(orderItems, { checkAvailableStock: false });
+    const { orderItems: validatedItems, totalPrice } = await getValidatedOrderData(orderItems, {
+      checkAvailableStock: false, code: req.body.code, user: req.user, quotedTotal: req.body.quotedTotal,
+    });
     const requestFingerprint = checkoutFingerprint({
       orderItems: validatedItems,
       shippingAddress,

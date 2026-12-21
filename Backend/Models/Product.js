@@ -12,6 +12,8 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    originalPrice: { type: Number, min: 0 },
+    newsletterAt: { type: Date, select: false, index: { sparse: true } },
 
     price: {
       type: Number,

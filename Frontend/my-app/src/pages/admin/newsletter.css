@@ -1,0 +1,36 @@
+.newsletter-admin, .newsletter-admin :is(section, form) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+.newsletter-admin :is(section, form), .newsletter-stats > div {
+  background: var(--admin-surface);
+  padding: clamp(14px, 3vw, 26px);
+  border-radius: 14px;
+  border: 1px solid var(--admin-line);
+}
+.newsletter-admin h2 { font-size: 20px; font-weight: 600; }
+.newsletter-admin :is(p, span) { color: var(--admin-muted); font-size: 13px; }
+.newsletter-admin label { font-size: 14px; }
+.newsletter-admin fieldset { max-height: 180px; overflow: auto; min-width: 0; }
+.newsletter-admin fieldset label { min-height: 36px; }
+.newsletter-admin :is(input:not([type=checkbox]), textarea, select) {
+  display: block; width: 100%; min-width: 0; padding: 10px;
+  border: 1px solid var(--admin-line); border-radius: 8px; margin-top: 4px;
+}
+.admin-shell .newsletter-admin input[type=checkbox] { width: 18px; min-height: 18px; accent-color: var(--admin-accent); }
+.newsletter-admin button {
+  background: var(--admin-raised); color: var(--admin-text);
+  border: 1px solid var(--admin-line); border-radius: 9px;
+  padding: 10px 16px; min-height: 44px; width: fit-content;
+}
+.newsletter-admin button:disabled { opacity: .55; }
+.newsletter-admin button[value=campaigns] { background: #a8c7f0; color: #211c24; }
+.newsletter-stats, .newsletter-fields {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr));
+  align-items: end; gap: 12px;
+}
+.newsletter-stats { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); align-items: stretch; font-size: 13px; }
+.newsletter-stats strong { display: block; font-size: 24px; margin-top: 8px; }
+.newsletter-admin article { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--admin-line); }

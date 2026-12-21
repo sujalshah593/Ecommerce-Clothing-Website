@@ -12,7 +12,7 @@ export function emailButton(label, url) {
 }
 
 // The body and footer contain trusted template HTML. Escape dynamic values at the call site.
-export function emailLayout({ title, preview, heading, intro, body, footer }) {
+export function emailLayout({ title, preview, heading, intro, body, footer, logo }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -30,7 +30,8 @@ export function emailLayout({ title, preview, heading, intro, body, footer }) {
         style="max-width:520px;border:1px solid #E8E2EB;border-radius:18px;font-family:Poppins,Arial,sans-serif;color:#382A3A;table-layout:fixed;overflow-wrap:anywhere;">
         <tr>
           <td align="center" bgcolor="#382A3A" style="padding:22px 12px;border-radius:17px 17px 0 0;">
-            <span style="font-family:'Titan One','Arial Black',Arial,sans-serif;font-size:24px;font-weight:900;letter-spacing:3px;color:#FFFAF3;">SHREEJI</span>
+            ${logo ? `<img src="${escapeHtml(logo)}" width="132" alt="Shreeji" style="background:#FFFAF3;border-radius:10px;padding:8px;">` :
+              `<span style="font-family:'Titan One','Arial Black',Arial,sans-serif;font-size:24px;font-weight:900;letter-spacing:3px;color:#FFFAF3;">SHREEJI</span>`}
           </td>
         </tr>
         <tr><td align="center" style="padding:32px 7% 26px;">

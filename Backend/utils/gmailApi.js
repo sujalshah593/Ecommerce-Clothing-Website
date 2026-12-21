@@ -41,7 +41,7 @@ export async function gmailAccessToken() {
   return pending;
 }
 
-export async function sendGmail({ sender, to, subject, html }) {
+export async function sendGmail({ sender, to, subject, html, headers }) {
   if (typeof to !== "string" || !/^[^\s,;<>@]+@[^\s,;<>@]+$/.test(to)) {
     throw new Error("Invalid email recipient");
   }
@@ -50,6 +50,7 @@ export async function sendGmail({ sender, to, subject, html }) {
     to: { address: to },
     subject,
     html,
+    headers,
   });
   const token = await gmailAccessToken();
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {

@@ -136,7 +136,7 @@ const Login = () => {
 
 
         <div className="max-w-sm w-full">
-          <Link to="/" className="mb-8 inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A8C7F0] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFAF3]">
+          <Link to="/" className="mb-8 mx-auto lg:mx-0 flex w-fit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A8C7F0] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFAF3]">
             <img src={logo} alt="Shreeji" className="h-12 w-auto object-contain" />
           </Link>
 
@@ -223,6 +223,7 @@ const Login = () => {
               <p className="text-sm font-light text-center text-[#382A3A]/60 pt-1">
                 Don't have an account?{" "}
                 <Link to="/register" className="text-[#382A3A] font-semibold hover:underline">Register Now</Link>
+                <Link to="/newsletter" className="block mt-3 underline">Subscribe to Shreeji updates</Link>
               </p>
             </form>
           )}

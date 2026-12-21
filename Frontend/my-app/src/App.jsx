@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import OAuthCallback from "./pages/OAuthCallback";
+import NewsletterPage from "./pages/NewsletterPage";
+import NewsletterAdmin from "./pages/admin/NewsletterAdmin";
 import Home from "./pages/Home";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ToastContainer } from "react-toastify";
@@ -31,6 +33,7 @@ const App = () => {
     <BrowserRouter>
       <ToastContainer position="top-right" autoClose={2000} pauseOnHover />
       <Routes>
+        <Route path="/newsletter/:action?" element={<NewsletterPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/auth/callback" element={<OAuthCallback />} />
@@ -112,6 +115,7 @@ const App = () => {
           {/* DEFAULT */}
           <Route index element={<DashboardPage />} />
 
+          <Route path="newsletter" element={<NewsletterAdmin />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="users" element={<UsersPage />} />

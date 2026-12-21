@@ -10,12 +10,12 @@ export function missingEmailConfig() {
     return (env.RENDER === "true" || env.EMAIL_PROVIDER === "brevo") && (!env.BREVO_API_KEY || !env.EMAIL_USER);
 }
 
-export const sendEmail = async ({ to, subject, html }) => {
+export const sendEmail = async ({ to, subject, html, headers }) => {
     const sender = process.env.EMAIL_USER;
     const apiKey = process.env.BREVO_API_KEY;
     if (process.env.EMAIL_PROVIDER) {
         if (missingEmailConfig()) throw new Error("Invalid email provider configuration");
-        if (process.env.EMAIL_PROVIDER === "gmail") return sendGmail({ sender, to, subject, html });
+        if (process.env.EMAIL_PROVIDER === "gmail") return sendGmail({ sender, to, subject, html, headers });
     }
     if (!sender) throw new Error("Missing sender configuration");
     if (apiKey) {
@@ -36,6 +36,7 @@ export const sendEmail = async ({ to, subject, html }) => {
         return;
     }
     if (process.env.RENDER === "true") throw new Error("Missing Render email configuration");
+    if (process.env.NODE_ENV === "production") throw new Error("Missing production email configuration");
     const transporter = nodemailer.createTransport({
         host: "smtp.gmail.com",
         port: 587,

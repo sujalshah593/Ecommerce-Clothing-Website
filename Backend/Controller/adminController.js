@@ -1,6 +1,7 @@
 import Order from "../Models/Order.js";
 import User from "../Models/User.js";
 import Product from "../Models/Product.js";
+import { settings } from "../Models/NewsletterSubscriber.js";
 
 export const getAllOrders = async (req, res) => {
   try {
@@ -175,7 +176,11 @@ export const createProduct = async (req, res) => {
       description,
     } = req.body;
 
+    const publish = req.body.status !== "draft" && !req.body.isDraft && req.body.published !== false;
+    const notify = publish && await settings().then(flags => flags.products).catch(() => false);
     const product = await Product.create({
+      newsletterAt: notify ? new Date() : undefined,
+      originalPrice: Number(req.body.originalPrice) > Number(price) ? Number(req.body.originalPrice) : undefined,
       name,
       price,
       category,

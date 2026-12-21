@@ -40,7 +40,7 @@ const AddProductPage = () => {
   };
 
   return (
-    <div className="max-w-2xl font-serif mx-auto space-y-8">
+    <div className="admin-page admin-add max-w-2xl font-serif mx-auto space-y-8">
       <h1 className="text-3xl font-serif font-bold text-[#111111] text1">
         Add Product
       </h1>
@@ -49,14 +49,16 @@ const AddProductPage = () => {
         onSubmit={submitHandler}
         className="bg-[#FFFAF3] text p-8 rounded-lg space-y-4"
       >
-        <input
+        <label htmlFor="add-name">Product name</label>
+        <input id="add-name"
           name="name"
           placeholder="Product Name"
           onChange={changeHandler}
           className="w-full p-3 bg-[#FFFAF3] text-[#111111] border border-slate-700 rounded"
         />
 
-        <input
+        <label htmlFor="add-price">Price (INR)</label>
+        <input id="add-price"
           name="price"
           type="number"
           placeholder="Price"
@@ -64,20 +66,27 @@ const AddProductPage = () => {
           className="w-full p-3 bg-[#FFFAF3] text-[#111111] border border-slate-700 rounded"
         />
 
-        <input
+        <label htmlFor="add-original">Original price (optional)</label>
+        <input id="add-original" name="originalPrice" type="number" min="0" onChange={changeHandler}
+          className="w-full p-3 border rounded" />
+
+        <label htmlFor="add-category">Category</label>
+        <input id="add-category"
           name="category"
           placeholder="Category"
           onChange={changeHandler}
           className="w-full p-3 bg-[#FFFAF3] text-[#111111] border border-slate-700 rounded"
         />
-        <input
+        <label htmlFor="add-subCategory">Subcategory</label>
+        <input id="add-subCategory"
           name="subCategory"
           placeholder="Sub Category (e.g. Shirts, Jeans)"
           onChange={changeHandler}
           className="w-full p-3 bg-[#FFFAF3] text-[#111111] border border-slate-700 rounded"
         />
 
-        <select
+        <label htmlFor="add-targetGroup">Target group</label>
+        <select id="add-targetGroup"
           name="targetGroup"
           value={form.targetGroup}
           onChange={changeHandler}
@@ -89,7 +98,8 @@ const AddProductPage = () => {
           <option value="Boys">Boys</option>
         </select>
 
-        <input
+        <label htmlFor="add-countInStock">Stock</label>
+        <input id="add-countInStock"
           name="countInStock"
           type="number"
           placeholder="Stock"
@@ -97,14 +107,16 @@ const AddProductPage = () => {
           className="w-full p-3 bg-[#FFFAF3] text-[#111111] border border-slate-700 rounded"
         />
 
-        <input
+        <label htmlFor="add-image">Image URL</label>
+        <input id="add-image"
           name="image"
           placeholder="Image URL"
           onChange={changeHandler}
           className="w-full p-3 bg-[#FFFAF3] text-[#111111] border border-slate-700 rounded"
         />
 
-        <textarea
+        <label htmlFor="add-description">Description</label>
+        <textarea id="add-description"
           name="description"
           placeholder="Description"
           onChange={changeHandler}
